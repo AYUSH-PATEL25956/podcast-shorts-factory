@@ -108,7 +108,7 @@ def build_ui(default_work_dir: str = "/kaggle/working/shorts_work", default_out_
             json.dumps(manifest, ensure_ascii=False, indent=2),
         )
 
-    with gr.Blocks(title="Podcast-to-Viral-Shorts Factory (Dual-T4)", theme=gr.themes.Soft()) as demo:
+    with gr.Blocks(title="Podcast-to-Viral-Shorts Factory (Dual-T4)") as demo:
         gr.Markdown(
             "# 🎬 Podcast-to-Viral-Shorts Factory\n"
             "**Kaggle Dual-T4 Engine:** Whisper (`cuda:0`) + Qwen2.5-14B 4-bit (`cuda:1`) "
@@ -223,7 +223,24 @@ def build_ui(default_work_dir: str = "/kaggle/working/shorts_work", default_out_
     return demo
 
 
-def launch_app(share: bool = True, server_port: int = 7860) -> None:
+def launch_app(share: bool = True, server_port: Optional[int] = None) -> None:
     """Launch the Gradio web app (use share=True on Kaggle)."""
+    import inspect
+    import gradio as gr  # type: ignore
+
+    # Close any previously running Gradio server inside the same notebook kernel
+    try:
+        gr.close_all()
+    except Exception:
+        pass
+
     demo = build_ui()
-    demo.queue().launch(share=share, server_name="0.0.0.0", server_port=server_port, debug=False)
+    launch_kwargs = {
+        "share": share,
+        "server_name": "0.0.0.0",
+        "server_port": server_port,  # None = auto-pick next free port (no 7860 conflict)
+        "debug": False,
+    }
+    if "theme" in inspect.signature(demo.launch).parameters:
+        launch_kwargs["theme"] = gr.themes.Soft()
+    demo.queue().launch(**launch_kwargs)
