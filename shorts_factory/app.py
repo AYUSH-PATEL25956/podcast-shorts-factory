@@ -71,7 +71,10 @@ def build_ui(default_work_dir: str = "/kaggle/working/shorts_work", default_out_
             logs.append(msg)
             print(msg, flush=True)
 
-        manifest = run_factory(source, config=cfg, progress_cb=_log)
+        try:
+            manifest = run_factory(source, config=cfg, progress_cb=_log)
+        except Exception as exc:
+            raise gr.Error(str(exc)) from exc
         clips = manifest["clips"]
 
         rows = [

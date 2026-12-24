@@ -94,6 +94,15 @@ class TestIngestEnergy(unittest.TestCase):
             loud_score = window_energy_score(energies, 2.0, 4.0, bin_sec=0.5)
             self.assertGreater(loud_score, quiet_score + 40.0)
 
+    def test_ytdlp_fallback_strategies(self):
+        from shorts_factory.ingest import build_ytdlp_strategies
+
+        strategies = build_ytdlp_strategies(max_height=720)
+        self.assertGreaterEqual(len(strategies), 3)
+        labels = [s[0] for s in strategies]
+        self.assertIn("android_vr", labels)
+        self.assertTrue(all("720" in s[1] for s in strategies))
+
 
 class TestViralBrain(unittest.TestCase):
     def test_parse_llm_clips_handles_fences_and_trailing_comma(self):

@@ -29,39 +29,90 @@ def is_url(source: str) -> bool:
     return s.startswith("http://") or s.startswith("https://")
 
 
+def _ytdlp_supports_flag(flag: str) -> bool:
+    """Check whether the installed yt-dlp CLI supports a given option flag."""
+    try:
+        res = subprocess.run(["yt-dlp", "--help"], capture_output=True, text=True, check=False, timeout=10)
+        return flag in (res.stdout + res.stderr)
+    except Exception:
+        return False
+
+
+def build_ytdlp_strategies(max_height: int = 1080) -> List[Tuple[str, str, List[str]]]:
+    """Return ordered (label, format_selector, extra_args) strategies for YouTube 403 resilience."""
+    adaptive_fmt = f"bestvideo[height<={max_height}][ext=mp4]+bestaudio[ext=m4a]/best[height<={max_height}][ext=mp4]/best"
+    best_fmt = f"best[height<={max_height}][ext=mp4]/best[height<={max_height}]/best"
+    return [
+        ("default-tv-web", adaptive_fmt, ["--extractor-args", "youtube:player_client=tv,web_safari,web"]),
+        ("android_vr", adaptive_fmt, ["--extractor-args", "youtube:player_client=android_vr"]),
+        ("android-ios-prog", best_fmt, ["--extractor-args", "youtube:player_client=android,ios"]),
+        ("mweb-fallback", best_fmt, ["--extractor-args", "youtube:player_client=mweb"]),
+    ]
+
+
 def download_video(
     url: str,
     work_dir: str,
     cookies_path: Optional[str] = None,
     max_height: int = 1080,
 ) -> Tuple[str, str]:
-    """Download video via yt-dlp as MP4 (up to 1080p) and return (video_path, title)."""
+    """Download video via yt-dlp as MP4 (up to 1080p) with multi-client 403 fallback."""
     if not shutil.which("yt-dlp"):
-        raise RuntimeError("yt-dlp is not installed. Run: pip install -q yt-dlp")
+        raise RuntimeError("yt-dlp is not installed. Run: pip install -q -U yt-dlp")
 
     out_dir = Path(work_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
     out_tmpl = str(out_dir / "source.%(ext)s")
 
-    fmt = f"bestvideo[height<={max_height}][ext=mp4]+bestaudio[ext=m4a]/best[height<={max_height}][ext=mp4]/best"
-    cmd = [
+    has_js_flag = _ytdlp_supports_flag("--js-runtimes")
+    js_runtime = "deno" if shutil.which("deno") else ("node" if shutil.which("node") else None)
+
+    base_args = [
         "yt-dlp",
         "--no-playlist",
-        "-f", fmt,
+        "--force-ipv4",
+        "--geo-bypass",
+        "--retries", "5",
+        "--fragment-retries", "5",
         "--merge-output-format", "mp4",
         "--print-json",
         "--no-warnings",
         "-o", out_tmpl,
     ]
+    if has_js_flag and js_runtime:
+        base_args.extend(["--js-runtimes", js_runtime])
     if cookies_path and Path(cookies_path).exists():
-        cmd.extend(["--cookies", cookies_path])
-    cmd.append(url)
+        base_args.extend(["--cookies", cookies_path])
 
-    proc = subprocess.run(cmd, capture_output=True, text=True, check=False)
-    if proc.returncode != 0:
+    is_youtube = "youtube.com" in url.lower() or "youtu.be" in url.lower()
+    strategies = build_ytdlp_strategies(max_height=max_height) if is_youtube else [
+        ("generic", f"bestvideo[height<={max_height}]+bestaudio/best", [])
+    ]
+
+    proc = None
+    attempt_errors: List[str] = []
+    for label, fmt, extra_args in strategies:
+        # Remove leftover partial fragments from any failed prior attempt
+        for stale in out_dir.glob("source.*"):
+            if stale.suffix.lower() in {".part", ".ytdl", ".temp"}:
+                stale.unlink(missing_ok=True)
+
+        cmd = [*base_args, "-f", fmt, *extra_args, url]
+        proc = subprocess.run(cmd, capture_output=True, text=True, check=False)
+        if proc.returncode == 0:
+            break
+        err_tail = (proc.stderr or proc.stdout).strip().splitlines()
+        short_err = err_tail[-1] if err_tail else f"exit code {proc.returncode}"
+        attempt_errors.append(f"[{label}] {short_err}")
+
+    if proc is None or proc.returncode != 0:
+        details = "\n".join(attempt_errors)
         raise RuntimeError(
-            "yt-dlp download failed. If YouTube blocked the cloud IP, pass a cookies.txt "
-            f"path or upload the video file directly.\nDetails:\n{proc.stderr.strip()[-1200:]}"
+            "YouTube blocked all yt-dlp download strategies (HTTP 403 / cloud IP check).\n"
+            "Fix: 1) Update yt-dlp (`pip install -U yt-dlp`), "
+            "2) Upload a fresh `cookies.txt` exported from your browser, OR "
+            "3) Download the `.mp4` locally and upload it in Gradio.\n"
+            f"Attempts:\n{details}"
         )
 
     title = "Untitled Podcast"
