@@ -23,6 +23,7 @@ def build_ui(default_work_dir: str = "/kaggle/working/shorts_work", default_out_
         max_sec: int,
         layout_mode: str,
         caption_preset: str,
+        transliterate_mode: str,
         show_hook: bool,
         enable_sdxl: bool,
         llm_model_id: str,
@@ -60,6 +61,7 @@ def build_ui(default_work_dir: str = "/kaggle/working/shorts_work", default_out_
             max_clip_sec=float(max_sec),
             layout_mode=layout_mode,
             caption_preset=caption_preset,
+            transliterate_mode=transliterate_mode,
             show_hook_banner=bool(show_hook),
             enable_sdxl_thumbnails=bool(enable_sdxl),
         )
@@ -145,6 +147,11 @@ def build_ui(default_work_dir: str = "/kaggle/working/shorts_work", default_out_
                         value="hormozi",
                         label="Caption Style",
                     )
+                    transliterate_mode = gr.Dropdown(
+                        ["auto", "hinglish", "off"],
+                        value="auto",
+                        label="Script / Hinglish",
+                    )
                 with gr.Row():
                     show_hook = gr.Checkbox(value=True, label="Top Hook Banner (first 3s)")
                     enable_sdxl = gr.Checkbox(value=False, label="AI Covers (SDXL-Turbo on GPU 1)")
@@ -192,6 +199,7 @@ def build_ui(default_work_dir: str = "/kaggle/working/shorts_work", default_out_
                 max_sec,
                 layout_mode,
                 caption_preset,
+                transliterate_mode,
                 show_hook,
                 enable_sdxl,
                 llm_model_id,

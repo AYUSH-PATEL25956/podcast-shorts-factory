@@ -98,6 +98,19 @@ CAPTION_PRESETS: Dict[str, CaptionStyle] = {
         uppercase=False,  # Never uppercase Devanagari
         pop_scale=112,
     ),
+    "hinglish": CaptionStyle(
+        name="hinglish",
+        font_name="DejaVu Sans",
+        font_size=86,
+        primary_color="&H00FFFFFF",
+        highlight_color="&H0000E5FF",  # Yellow-gold pop (classic Indian podcast Reels look)
+        power_color="&H0048FF58",      # Bright lime power word
+        outline=7,
+        shadow=4,
+        words_per_line=3,
+        uppercase=True,
+        pop_scale=116,
+    ),
 }
 
 
@@ -145,6 +158,7 @@ class FactoryConfig:
     target_lufs: float = -14.0
     layout_mode: str = "auto"           # "auto" | "track" | "blur"
     caption_preset: str = "hormozi"
+    transliterate_mode: str = "auto"    # "auto" | "hinglish" | "off"
     show_hook_banner: bool = True
     hook_banner_sec: float = 3.2
     font_override: Optional[str] = None
@@ -162,13 +176,27 @@ class FactoryConfig:
     # Extra metadata passed through to manifest
     extra: Dict[str, str] = field(default_factory=dict)
 
+    def should_transliterate_hinglish(self, detected_language: Optional[str] = None) -> bool:
+        """Return True if Devanagari captions/hooks should be transliterated to Roman Hinglish."""
+        mode = self.transliterate_mode.lower().strip()
+        if mode == "hinglish":
+            return True
+        if mode == "off":
+            return False
+        # "auto": enable Hinglish transliteration when the user picked the hinglish preset
+        return self.caption_preset.lower().strip() == "hinglish"
+
     def resolve_caption_style(self, detected_language: Optional[str] = None) -> CaptionStyle:
-        """Pick the requested caption style, switching font safely for Devanagari."""
+        """Pick the requested caption style, switching font safely for Devanagari unless Hinglish is enabled."""
         preset_key = self.caption_preset.lower().strip()
         style = CAPTION_PRESETS.get(preset_key, CAPTION_PRESETS["hormozi"])
         if self.font_override:
             return CaptionStyle(**{**style.__dict__, "font_name": self.font_override})
-        if (detected_language or "").lower() in {"hi", "mr", "ne", "sa"} and preset_key != "hindi":
+        if (
+            (detected_language or "").lower() in {"hi", "mr", "ne", "sa"}
+            and preset_key != "hindi"
+            and not self.should_transliterate_hinglish(detected_language)
+        ):
             return CaptionStyle(
                 **{
                     **style.__dict__,

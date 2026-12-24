@@ -44,7 +44,12 @@ Input (YouTube URL or Local Video / Podcast)
    - **Accelerator:** `GPU T4 x2`
    - **Internet:** `On`
 3. Upload [`notebooks/kaggle_dual_t4_shorts_factory.ipynb`](notebooks/kaggle_dual_t4_shorts_factory.ipynb) — or upload this entire folder as a private Kaggle Dataset (or clone from GitHub) and open the notebook.
-4. Run the cells in order:
+4. Or pull directly from GitHub inside any Kaggle cell:
+   ```bash
+   !git clone https://github.com/AYUSH-PATEL25956/podcast-shorts-factory.git
+   %cd podcast-shorts-factory
+   ```
+5. Run the cells in order:
    - Cell 1 verifies both T4 GPUs (`cuda:0` and `cuda:1`).
    - Cell 2 installs Kaggle-safe dependencies + FFmpeg + Noto/DejaVu fonts.
    - Cell 3–4 loads the pipeline and runs either **CLI/Batch mode** or launches the **interactive Gradio UI (`share=True`)** so you can paste links, tweak styles, preview, and download Shorts straight from your browser or phone.
@@ -59,7 +64,8 @@ Input (YouTube URL or Local Video / Podcast)
   - `auto`: Single-speaker active tracking; switches to stacked dual-speaker / blurred background when two faces sit far apart.
   - `track`: Smoothly follows the active speaker with exponential moving average smoothing and camera-cut snap resets.
   - `blur`: Full 16:9 video centered over a heavily blurred 9:16 vertical background.
-- **Animated Word-by-Word Captions (`.ass`):** 4 presets (`hormozi`, `neon`, `fire`, `clean`), custom highlight color, and support for English, Hindi/Devanagari, and Hinglish.
+- **Animated Word-by-Word Captions (`.ass`):** 6 presets (`hormozi`, `neon`, `fire`, `clean`, `hindi`, `hinglish`) with custom highlight color, power-word coloring, and support for English, Hindi/Devanagari, and **Roman Hinglish transliteration**.
+- **Built-in Hinglish Mode:** Set `caption_preset="hinglish"` (or `transliterate_mode="hinglish"`) to convert Devanagari captions into natural Roman Hinglish word-by-word while keeping Whisper timestamps 100% locked and English words untouched — and Qwen2.5 writes titles, hooks, captions, and power words in Hinglish too.
 - **Robust Fallbacks:** Auto-detects `h264_nvenc` vs `libx264`, MediaPipe vs OpenCV Haar face detection, and handles YouTube bot checks via optional `cookies.txt` or direct file upload.
 
 ## Local Development / Unit Tests

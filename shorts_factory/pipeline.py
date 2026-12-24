@@ -93,7 +93,11 @@ def run_factory(
     log(f"Selected {len(clips)} top viral clips!")
 
     caption_style = cfg.resolve_caption_style(transcript.language)
-    log(f"Caption preset: '{caption_style.name}' (font='{caption_style.font_name}').")
+    use_hinglish = cfg.should_transliterate_hinglish(transcript.language)
+    log(
+        f"Caption preset: '{caption_style.name}' (font='{caption_style.font_name}', "
+        f"hinglish={'on' if use_hinglish else 'off'})."
+    )
 
     # 4. TRUE DUAL-GPU PARALLEL STAGE:
     #    Worker A (GPU 0 encoder + CPU tracking): Render 9:16 clips with active-speaker framing + ASS burn-in
@@ -122,6 +126,7 @@ def run_factory(
                 power_words=clip.power_words,
                 play_res_x=cfg.output_width,
                 play_res_y=cfg.output_height,
+                transliterate_hinglish=use_hinglish,
             )
 
             decisions = analyze_clip_framing(
@@ -191,6 +196,7 @@ def run_factory(
         "detected_language": transcript.language,
         "encoder": enc_info[0],
         "caption_preset": caption_style.name,
+        "hinglish_enabled": use_hinglish,
         "layout_mode": cfg.layout_mode,
         "elapsed_sec": elapsed,
         "clips": clip_items,

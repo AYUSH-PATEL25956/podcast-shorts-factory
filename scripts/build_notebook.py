@@ -12,6 +12,7 @@ OUT_NB = ROOT / "notebooks" / "kaggle_dual_t4_shorts_factory.ipynb"
 MODULE_ORDER = [
     "__init__.py",
     "config.py",
+    "hinglish.py",
     "ingest.py",
     "transcribe.py",
     "viral_brain.py",
@@ -111,7 +112,8 @@ def build_notebook() -> Path:
             "    min_clip_sec=28,\n"
             "    max_clip_sec=60,\n"
             "    layout_mode='auto',                      # 'auto' | 'track' | 'blur'\n"
-            "    caption_preset='hormozi',                # 'hormozi' | 'neon' | 'fire' | 'clean' | 'hindi'\n"
+            "    caption_preset='hormozi',                # 'hormozi' | 'neon' | 'fire' | 'clean' | 'hindi' | 'hinglish'\n"
+            "    transliterate_mode='auto',               # 'auto' | 'hinglish' | 'off'\n"
             "    show_hook_banner=True,\n"
             "    enable_sdxl_thumbnails=False,            # Set True after installing diffusers\n"
             "    cookies_path=None,                       # Optional: '/kaggle/input/cookies/cookies.txt'\n"

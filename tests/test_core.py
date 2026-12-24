@@ -198,16 +198,65 @@ class TestSubtitles(unittest.TestCase):
             self.assertIn("\\fscx118\\fscy118", content)
 
 
+class TestHinglish(unittest.TestCase):
+    def test_mixed_hindi_and_english_transliteration(self):
+        from shorts_factory.hinglish import transliterate_to_hinglish
+
+        src = "आज हम AI और startup के बारे में बात करेंगे।"
+        out = transliterate_to_hinglish(src)
+        self.assertEqual(out, "aaj hum AI aur startup ke baare mein baat karenge.")
+
+    def test_unknown_devanagari_word_schwa_deletion(self):
+        from shorts_factory.hinglish import has_devanagari, transliterate_to_hinglish
+
+        out = transliterate_to_hinglish("कमरा और घर")
+        self.assertFalse(has_devanagari(out))
+        self.assertIn("ghar", out)
+        self.assertIn("aur", out)
+
+    def test_hinglish_preset_keeps_dejavu_and_generates_roman_ass(self):
+        cfg = FactoryConfig(caption_preset="hinglish")
+        self.assertTrue(cfg.should_transliterate_hinglish("hi"))
+        style = cfg.resolve_caption_style("hi")
+        self.assertEqual(style.font_name, "DejaVu Sans")
+        self.assertTrue(style.uppercase)
+
+        words = [
+            WordTiming(word="आज", start=0.0, end=0.3),
+            WordTiming(word="हम", start=0.3, end=0.6),
+            WordTiming(word="AI", start=0.6, end=0.9),
+            WordTiming(word="सीखेंगे", start=0.9, end=1.4),
+        ]
+        with tempfile.TemporaryDirectory() as tmp:
+            out_ass = str(Path(tmp) / "hinglish.ass")
+            generate_ass_subtitles(
+                words=words,
+                style=style,
+                output_path=out_ass,
+                hook_banner="ये गलती मत करना",
+                power_words=["AI"],
+                transliterate_hinglish=True,
+            )
+            content = Path(out_ass).read_text(encoding="utf-8")
+            self.assertIn("AAJ", content)
+            self.assertIn("HUM", content)
+            self.assertIn("AI", content)
+            self.assertIn("YE", content)
+            self.assertIn("GALTI", content)
+            self.assertNotIn("आज", content)
+
+
 class TestNotebookSchema(unittest.TestCase):
     def test_generated_notebook_is_valid_json_nbformat_4(self):
         nb_path = ROOT / "notebooks" / "kaggle_dual_t4_shorts_factory.ipynb"
         self.assertTrue(nb_path.exists(), f"Missing notebook at {nb_path}")
         nb = json.loads(nb_path.read_text(encoding="utf-8"))
         self.assertEqual(nb["nbformat"], 4)
-        self.assertGreaterEqual(len(nb["cells"]), 12)
+        self.assertGreaterEqual(len(nb["cells"]), 13)
         all_source = "\n".join("".join(c["source"]) for c in nb["cells"])
         self.assertIn("GPU T4 x2", all_source)
         self.assertIn("Qwen/Qwen2.5-14B-Instruct", all_source)
+        self.assertIn("hinglish.py", all_source)
         self.assertIn("launch_app(share=True)", all_source)
 
 

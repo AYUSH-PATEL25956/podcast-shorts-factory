@@ -7,6 +7,7 @@ from pathlib import Path
 from typing import Iterable, List, Optional, Sequence, Set
 
 from .config import CaptionStyle
+from .hinglish import transliterate_to_hinglish
 from .transcribe import TranscriptSegment, WordTiming
 
 
@@ -138,14 +139,28 @@ def generate_ass_subtitles(
     power_words: Optional[Iterable[str]] = None,
     play_res_x: int = 1080,
     play_res_y: int = 1920,
+    transliterate_hinglish: bool = False,
 ) -> str:
     """Write a complete animated word-by-word ASS subtitle file."""
-    power_set: Set[str] = {_normalize_word(w) for w in (power_words or []) if _normalize_word(w)}
+    def _prep_text(raw: str) -> str:
+        return transliterate_to_hinglish(raw) if transliterate_hinglish else raw
+
+    power_set: Set[str] = set()
+    for pw in power_words or []:
+        norm_raw = _normalize_word(pw)
+        if norm_raw:
+            power_set.add(norm_raw)
+        if transliterate_hinglish:
+            norm_ro = _normalize_word(transliterate_to_hinglish(pw))
+            if norm_ro:
+                power_set.add(norm_ro)
+
     lines_out: List[str] = [_build_header(style, play_res_x=play_res_x, play_res_y=play_res_y)]
 
     # Optional top hook banner during opening seconds
     if hook_banner and hook_banner.strip() and hook_banner_sec > 0.2:
-        banner_txt = _escape_ass(hook_banner.upper() if style.uppercase else hook_banner)
+        banner_clean = _prep_text(hook_banner)
+        banner_txt = _escape_ass(banner_clean.upper() if style.uppercase else banner_clean)
         lines_out.append(
             f"Dialogue: 2,{_ass_time(0.0)},{_ass_time(hook_banner_sec)},HookBanner,,0,0,0,,"
             f"{{\\fad(120,280)}}{banner_txt}"
@@ -165,9 +180,10 @@ def generate_ass_subtitles(
 
             rendered_tokens: List[str] = []
             for j, w in enumerate(grp):
-                raw_tok = _escape_ass(w.word)
+                prepped = _prep_text(w.word)
+                raw_tok = _escape_ass(prepped)
                 tok = raw_tok.upper() if style.uppercase else raw_tok
-                is_power = _normalize_word(w.word) in power_set
+                is_power = _normalize_word(w.word) in power_set or _normalize_word(prepped) in power_set
 
                 if j == active_idx:
                     color = style.power_color if is_power else style.highlight_color

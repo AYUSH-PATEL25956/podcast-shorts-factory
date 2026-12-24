@@ -9,6 +9,7 @@ from dataclasses import asdict, dataclass, field
 from typing import Callable, List, Optional, Tuple
 
 from .config import FactoryConfig
+from .hinglish import transliterate_to_hinglish
 from .ingest import window_energy_score
 from .transcribe import TranscriptResult, TranscriptSegment
 
@@ -71,7 +72,14 @@ def _build_prompt(
     max_sec: float,
     max_candidates: int = 3,
     language: str = "en",
+    hinglish: bool = False,
 ) -> str:
+    lang_instruction = (
+        "Write title, hook_banner, caption, and power_words in natural conversational Hinglish "
+        "(Hindi written in Roman/English letters, e.g. 'Ye Galti Mat Karna'). Never output Devanagari script."
+        if hinglish
+        else "Write title and hook_banner in the same language as the transcript."
+    )
     return (
         f"You are an elite short-form video editor (Reels / YouTube Shorts / TikTok).\n"
         f"Analyze the podcast transcript chunk below ({window_start:.1f}s to {window_end:.1f}s, "
@@ -81,12 +89,13 @@ def _build_prompt(
         f"- Strong opening hook in the first 3 seconds (bold claim, question, surprise, story turn, or laugh).\n"
         f"- Self-contained payoff — makes complete sense without seeing earlier parts.\n"
         f"- Exact duration between {min_sec:.0f} and {max_sec:.0f} seconds.\n"
-        f"- Never start or end mid-thought.\n\n"
+        f"- Never start or end mid-thought.\n"
+        f"- {lang_instruction}\n\n"
         f"Return ONLY a valid JSON array (no markdown prose outside the JSON). Each object must have:\n"
         f'- "start": float (seconds from the timestamps shown)\n'
         f'- "end": float (seconds from the timestamps shown)\n'
         f'- "score": number 0-100 (viral retention potential)\n'
-        f'- "title": punchy 4-8 word title (same language as transcript)\n'
+        f'- "title": punchy 4-8 word title\n'
         f'- "hook_banner": 3-6 word on-screen banner hook shown during first 3s\n'
         f'- "caption": 1-2 sentence social caption with a curiosity gap\n'
         f'- "hashtags": array of 4-6 relevant hashtags (include # prefix)\n'
@@ -390,6 +399,7 @@ def find_viral_clips(
                 progress_cb(f"Failed loading {model_id} ({exc}); falling back to {config.llm_fallback_model_id}...")
 
     assert model is not None and tokenizer is not None
+    use_hinglish = config.should_transliterate_hinglish(transcript.language)
     all_candidates: List[dict] = []
     try:
         max_per_win = max(2, min(4, config.num_clips))
@@ -404,6 +414,7 @@ def find_viral_clips(
                 max_sec=config.max_clip_sec,
                 max_candidates=max_per_win,
                 language=transcript.language,
+                hinglish=use_hinglish,
             )
             messages = [
                 {"role": "system", "content": "You output only clean, valid JSON arrays."},
@@ -423,6 +434,12 @@ def find_viral_clips(
             gen_ids = output_ids[0][inputs["input_ids"].shape[1]:]
             raw_reply = tokenizer.decode(gen_ids, skip_special_tokens=True)
             parsed = parse_llm_clips(raw_reply)
+            if use_hinglish:
+                for item in parsed:
+                    item["title"] = transliterate_to_hinglish(item["title"])
+                    item["hook_banner"] = transliterate_to_hinglish(item["hook_banner"])
+                    item["caption"] = transliterate_to_hinglish(item["caption"])
+                    item["power_words"] = [transliterate_to_hinglish(w) for w in item["power_words"]]
             all_candidates.extend(parsed)
     finally:
         del model
@@ -431,4 +448,11 @@ def find_viral_clips(
         if torch.cuda.is_available():
             torch.cuda.empty_cache()
 
-    return select_top_clips(all_candidates, transcript.segments, energies, config, bin_sec=bin_sec)
+    clips = select_top_clips(all_candidates, transcript.segments, energies, config, bin_sec=bin_sec)
+    if use_hinglish:
+        for clip in clips:
+            clip.title = transliterate_to_hinglish(clip.title)
+            clip.hook_banner = transliterate_to_hinglish(clip.hook_banner)
+            clip.caption = transliterate_to_hinglish(clip.caption)
+            clip.power_words = [transliterate_to_hinglish(w) for w in clip.power_words]
+    return clips
