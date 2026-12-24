@@ -1,0 +1,18 @@
+# Kaggle-safe dependencies for Dual-T4 Podcast-to-Viral-Shorts Factory
+# Intentionally avoids upgrading pre-installed torch/torchvision/cuda binaries.
+
+faster-whisper>=1.1.0
+transformers>=4.46.0
+accelerate>=1.1.0
+bitsandbytes>=0.44.0
+yt-dlp>=2024.11.0
+gradio>=4.44.0
+pillow>=10.0.0
+opencv-python-headless>=4.9.0
+mediapipe>=0.10.14
+sentencepiece>=0.2.0
+scipy>=1.11.0
+
+# Optional (only needed when enable_sdxl_thumbnails=True)
+diffusers>=0.31.0
+safetensors>=0.4.5
