@@ -103,6 +103,24 @@ class TestIngestEnergy(unittest.TestCase):
         self.assertIn("android_vr", labels)
         self.assertTrue(all("720" in s[1] for s in strategies))
 
+    def test_validate_source_url(self):
+        from shorts_factory.ingest import validate_source_url
+
+        # Valid video URLs pass without error
+        validate_source_url("https://www.youtube.com/watch?v=BgeNDG5jD60")
+        validate_source_url("https://youtu.be/BgeNDG5jD60")
+        validate_source_url("https://www.youtube.com/live/abc123")
+
+        # Search, channel, and playlist-only URLs raise ValueError immediately
+        for bad_url in [
+            "https://www.youtube.com/results?search_query=podcast",
+            "https://www.youtube.com/@lexfridman",
+            "https://www.youtube.com/playlist?list=PL123",
+            "https://www.youtube.com/",
+        ]:
+            with self.assertRaises(ValueError):
+                validate_source_url(bad_url)
+
 
 class TestViralBrain(unittest.TestCase):
     def test_parse_llm_clips_handles_fences_and_trailing_comma(self):

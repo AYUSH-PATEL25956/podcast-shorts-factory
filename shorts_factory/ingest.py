@@ -50,6 +50,34 @@ def build_ytdlp_strategies(max_height: int = 1080) -> List[Tuple[str, str, List[
     ]
 
 
+def validate_source_url(url: str) -> None:
+    """Reject YouTube search/channel/playlist pages immediately with a helpful error."""
+    from urllib.parse import parse_qs, urlparse
+
+    parsed = urlparse(url.strip())
+    host = (parsed.netloc or "").lower().removeprefix("www.").removeprefix("m.")
+    path = (parsed.path or "").rstrip("/").lower()
+    qs = parse_qs(parsed.query)
+
+    if host in {"youtube.com", "music.youtube.com"}:
+        if path == "/results" or "search_query" in qs:
+            raise ValueError(
+                "That is a YouTube search results page, not a video link. "
+                "Open a specific video and paste its URL "
+                "(e.g. https://www.youtube.com/watch?v=VIDEO_ID or https://youtu.be/VIDEO_ID)."
+            )
+        if path == "/playlist" and "v" not in qs:
+            raise ValueError(
+                "Playlist URLs are not supported yet. Open one video from the playlist "
+                "and paste its watch?v=... link instead."
+            )
+        if path in {"", "/feed/subscriptions", "/feed/trending"} or path.startswith(("/@", "/channel/", "/c/", "/user/")):
+            raise ValueError(
+                "That looks like a YouTube channel or homepage URL, not a video link. "
+                "Paste a direct video link (https://www.youtube.com/watch?v=VIDEO_ID or https://youtu.be/VIDEO_ID)."
+            )
+
+
 def download_video(
     url: str,
     work_dir: str,
@@ -57,6 +85,7 @@ def download_video(
     max_height: int = 1080,
 ) -> Tuple[str, str]:
     """Download video via yt-dlp as MP4 (up to 1080p) with multi-client 403 fallback."""
+    validate_source_url(url)
     if not shutil.which("yt-dlp"):
         raise RuntimeError("yt-dlp is not installed. Run: pip install -q -U yt-dlp")
 
