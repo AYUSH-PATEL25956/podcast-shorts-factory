@@ -71,7 +71,7 @@ def build_notebook() -> Path:
             "# Cell 2 — Install Kaggle-safe dependencies, FFmpeg & Latin/Devanagari bold fonts\n"
             "!apt-get -qq update && apt-get -qq install -y ffmpeg fonts-dejavu-core fonts-noto-core > /dev/null\n"
             "!fc-cache -f > /dev/null\n"
-            "!pip install -q --no-input -U yt-dlp\n"
+            "!pip install -q --no-input -U 'yt-dlp[default]'\n"
             "!pip install -q --no-input faster-whisper transformers accelerate bitsandbytes gradio pillow opencv-python-headless sentencepiece scipy\n"
             "# Optional: uncomment below if you want SDXL-Turbo AI cover thumbnails on GPU 1\n"
             "# !pip install -q --no-input diffusers safetensors\n"

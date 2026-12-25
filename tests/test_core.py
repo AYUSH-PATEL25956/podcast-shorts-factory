@@ -98,9 +98,14 @@ class TestIngestEnergy(unittest.TestCase):
         from shorts_factory.ingest import build_ytdlp_strategies
 
         strategies = build_ytdlp_strategies(max_height=720)
-        self.assertGreaterEqual(len(strategies), 3)
+        self.assertGreaterEqual(len(strategies), 4)
         labels = [s[0] for s in strategies]
-        self.assertIn("android_vr", labels)
+        self.assertEqual(labels[0], "auto-default")
+        self.assertIn("web_embedded", labels)
+        self.assertIn("web_creator", labels)
+        all_args = " ".join(" ".join(s[2]) for s in strategies)
+        self.assertNotIn("=tv", all_args)
+        self.assertNotIn("ios", all_args)
         self.assertTrue(all("720" in s[1] for s in strategies))
 
     def test_validate_source_url(self):

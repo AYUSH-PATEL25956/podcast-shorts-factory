@@ -39,14 +39,23 @@ def _ytdlp_supports_flag(flag: str) -> bool:
 
 
 def build_ytdlp_strategies(max_height: int = 1080) -> List[Tuple[str, str, List[str]]]:
-    """Return ordered (label, format_selector, extra_args) strategies for YouTube 403 resilience."""
-    adaptive_fmt = f"bestvideo[height<={max_height}][ext=mp4]+bestaudio[ext=m4a]/best[height<={max_height}][ext=mp4]/best"
-    best_fmt = f"best[height<={max_height}][ext=mp4]/best[height<={max_height}]/best"
+    """Return ordered (label, format_selector, extra_args) strategies for 2026 yt-dlp YouTube resilience.
+
+    Avoids hard-coding `tv` (triggers false DRM errors) and `ios` (missing formats).
+    Lets yt-dlp pick automatically first, then tries known non-DRM fallbacks.
+    """
+    flex_fmt = (
+        f"bv*[height<={max_height}]+ba/b[height<={max_height}]/bv*+ba/b"
+    )
     return [
-        ("default-tv-web", adaptive_fmt, ["--extractor-args", "youtube:player_client=tv,web_safari,web"]),
-        ("android_vr", adaptive_fmt, ["--extractor-args", "youtube:player_client=android_vr"]),
-        ("android-ios-prog", best_fmt, ["--extractor-args", "youtube:player_client=android,ios"]),
-        ("mweb-fallback", best_fmt, ["--extractor-args", "youtube:player_client=mweb"]),
+        # 1. Let latest yt-dlp pick its own best player clients (recommended by yt-dlp)
+        ("auto-default", flex_fmt, []),
+        # 2. web_embedded works on most embeddable podcasts and often avoids 403
+        ("web_embedded", flex_fmt, ["--extractor-args", "youtube:player_client=web_embedded"]),
+        # 3. web_creator works broadly even when web/android_vr hit 403 (may fall back to 360p)
+        ("web_creator", flex_fmt, ["--extractor-args", "youtube:player_client=web_creator"]),
+        # 4. android_vr without tv/ios
+        ("android_vr", flex_fmt, ["--extractor-args", "youtube:player_client=android_vr"]),
     ]
 
 
@@ -87,14 +96,18 @@ def download_video(
     """Download video via yt-dlp as MP4 (up to 1080p) with multi-client 403 fallback."""
     validate_source_url(url)
     if not shutil.which("yt-dlp"):
-        raise RuntimeError("yt-dlp is not installed. Run: pip install -q -U yt-dlp")
+        raise RuntimeError("yt-dlp is not installed. Run: pip install -q -U 'yt-dlp[default]'")
 
     out_dir = Path(work_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
     out_tmpl = str(out_dir / "source.%(ext)s")
 
     has_js_flag = _ytdlp_supports_flag("--js-runtimes")
-    js_runtime = "deno" if shutil.which("deno") else ("node" if shutil.which("node") else None)
+    has_remote_flag = _ytdlp_supports_flag("--remote-components")
+    js_runtime = (
+        "deno" if shutil.which("deno")
+        else ("node" if shutil.which("node") else ("quickjs" if shutil.which("qjs") else None))
+    )
 
     base_args = [
         "yt-dlp",
@@ -110,12 +123,14 @@ def download_video(
     ]
     if has_js_flag and js_runtime:
         base_args.extend(["--js-runtimes", js_runtime])
+    if has_remote_flag:
+        base_args.extend(["--remote-components", "ejs:github"])
     if cookies_path and Path(cookies_path).exists():
         base_args.extend(["--cookies", cookies_path])
 
     is_youtube = "youtube.com" in url.lower() or "youtu.be" in url.lower()
     strategies = build_ytdlp_strategies(max_height=max_height) if is_youtube else [
-        ("generic", f"bestvideo[height<={max_height}]+bestaudio/best", [])
+        ("generic", f"bv*[height<={max_height}]+ba/b", [])
     ]
 
     proc = None
